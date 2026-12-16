@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Babyland — Stok Foto və AI Barkod Redaktoru</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            background: #1e293b;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #ec4899;
+            margin-top: -7px;
+            box-shadow: 0 0 10px rgba(236, 72, 153, 0.5);
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col overflow-hidden select-none bg-slate-950 text-slate-100">
+
+    <!-- Üst Brend, Stok Sayğacı və AI Sazlamalar Paneli -->
+    <header class="shrink-0 px-3 py-2.5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-1.5 z-20">
+        <div class="flex items-center gap-1.5 min-w-0">
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pink-500/15 border border-pink-500/35 shrink-0">
+                <span class="w-4 h-4 rounded-full bg-pink-500 flex items-center justify-center text-[9px] font-extrabold text-white">B</span>
+                <span class="text-xs font-extrabold tracking-wide text-pink-400">Babyland</span>
+            </div>
+            <button id="counterBadge" type="button" title="Yığılmış stok şəkillərinə bax" class="px-2.5 py-1 text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-emerald-300 border border-emerald-500/35 rounded-full flex items-center gap-1 transition cursor-pointer shrink-0">
+                <span id="counterText">Stok: 0</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="autoEnhanceBtn" type="button" class="hidden text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 active:scale-95 transition flex items-center gap-1">
+                <span>☀️ İşıq</span>
+            </button>
+            <button id="aiSettingsBtn" type="button" title="AI Vision Q&A Sazlamaları" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/35 text-violet-300 active:scale-95 transition flex items-center gap-1">
+                <span>⚙️ AI Vision</span>
+                <span id="aiStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            </button>
+            <button id="resetAllBtn" type="button" class="hidden text-[11px] font-medium px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 active:scale-95 transition">
+                Yeni
+            </button>
+        </div>
+    </header>
+
+    <!-- Gizli Fayl Girişləri -->
+    <input id="mainCameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+    <input id="mainGalleryInput" type="file" accept="image/*" class="hidden">
+    <input id="secondCameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+
+    <!-- Əsas İşçi Sahə -->
+    <main class="relative flex-1 w-full flex flex-col items-center justify-start overflow-hidden px-3 pt-2.5">
+
+        <!-- 1. Başlanğıc Ekranı -->
+        <div id="emptyState" class="w-full max-w-md my-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col items-center text-center">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center shadow-lg shadow-pink-500/25 mb-3">
+                <span class="text-white font-extrabold text-sm tracking-tight">Babyland</span>
+            </div>
+            <h1 class="text-lg font-extrabold text-pink-400">Babyland</h1>
+            <p class="text-[11px] font-bold tracking-widest uppercase text-slate-400 mt-0.5 mb-4">AI Stok Foto Hazırlama</p>
+
+            <div class="w-full bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3.5 text-left mb-5">
+                <div class="text-xs font-bold text-pink-400 flex items-center justify-between mb-2">
+                    <span>📋 İNVENTAR TƏLİMATI</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">Hibrid AI Aktiv</span>
+                </div>
+                <ol class="text-xs text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+                    <li>Məhsulun əsas stok fotosunu çəkin və kənarlarını kəsin.</li>
+                    <li><strong class="text-white">"İkinci şəkli əlavə et"</strong> ilə barkodu fokuslayıb çəkin — <strong class="text-violet-300">3-Pilləli Oxuyucu + AI Vision</strong> barkodu avtomatik kəsir və oxuyur.</li>
+                    <li>Etiketi yerləşdirib <strong class="text-emerald-400">Yaddaşda saxla</strong> düyməsi ilə qeyd edin.</li>
+                </ol>
+            </div>
+
+            <button id="startCameraBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 active:scale-95 transition mb-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Stok foto çək</span>
+            </button>
+
+            <button id="startGalleryBtn" type="button" class="w-full py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+                <span>Qalereyadan hazır şəkil seç</span>
+            </button>
+        </div>
+
+        <!-- 2. Redaktə Sahəsi (Kompakt 56dvh hündürlük) -->
+        <div id="canvasWrapper" class="hidden w-full max-w-md flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-1.5 px-1">
+                <div id="layerIndicator" class="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-sky-400 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                    <span id="layerIndicatorText">Aktiv: Əsas şəkil</span>
+                </div>
+                <button id="switchLayerBtn" type="button" class="hidden px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 active:scale-95 transition">
+                    Qatı dəyiş ⇄
+                </button>
+            </div>
+
+            <div class="relative w-full h-[54dvh] bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex items-center justify-center shadow-inner">
+                <canvas id="editorCanvas" class="max-w-full max-h-full object-contain touch-none"></canvas>
+
+                <!-- AI Vision Analiz Yüklənmə Örtüyü -->
+                <div id="aiAnalyzingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center z-30">
+                    <div class="w-11 h-11 rounded-full border-4 border-violet-500/30 border-t-violet-400 animate-spin mb-3"></div>
+                    <p class="text-sm font-bold text-violet-200">AI Vision barkodu analiz edir...</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Barkod sərhədləri və rəqəmlər Q&A ilə təyin olunur</p>
+                </div>
+            </div>
+
+            <!-- Barkod Ölçü və Silmə Paneli -->
+            <div id="overlayControlsBar" class="hidden w-full mt-2 px-3 py-2 rounded-2xl bg-slate-900/95 border border-slate-800 flex items-center gap-3">
+                <span class="text-[11px] font-semibold text-slate-300 shrink-0">Barkod ölçüsü:</span>
+                <input id="overlayScaleSlider" type="range" min="20" max="85" value="46" class="flex-1">
+                <button id="removeOverlayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[11px] font-bold active:scale-95 transition">
+                    Sil
+                </button>
+            </div>
+        </div>
+
+        <!-- Alt Əməliyyat Düymələri Paneli (Yuxarı çəkilmiş, 115px alt təhlükəsizlik boşluğu ilə) -->
+        <div id="bottomToolbar" class="hidden fixed inset-x-0 bottom-0 z-20 px-3 pt-2 bg-slate-950/95 backdrop-blur-md border-t border-slate-800/90" style="padding-bottom: 115px;">
+            <div class="w-full max-w-md mx-auto grid grid-cols-3 gap-2">
+                <button id="toolCropBtn" type="button" class="py-2.5 px-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-xs flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+                    <span>✂️</span>
+                    <span>Kəs</span>
+                </button>
+                <button id="toolAddSecondBtn" type="button" class="py-2.5 px-2 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 font-semibold text-xs flex flex-col items-center justify-center gap-1 active:scale-95 transition">
+                    <span>🏷️</span>
+                    <span>2-ci şəkil</span>
+                </button>
+                <button id="toolSaveBtn" type="button" class="py-2.5 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex flex-col items-center justify-center gap-1 shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+                    <span>💾</span>
+                    <span>Yadda saxla</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bildiriş (Toast) Mesaj Qutusu -->
+        <div id="toastMessage" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-sky-500/40 text-xs font-semibold text-white shadow-2xl max-w-[90vw] text-center pointer-events-none transition-all"></div>
+
+        <!-- 3. Kəsmə (Crop) Modalı -->
+        <div id="cropModal" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col justify-between">
+            <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                <span id="cropTitle" class="text-sm font-semibold text-white">Şəkli kəs</span>
+                <span class="text-xs text-sky-400 font-medium">Çərçivəni tənzimləyin</span>
+            </div>
+
+            <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800/80 flex items-center justify-center gap-2">
+                <button type="button" data-aspect="free" class="crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+                    Sərbəst
+                </button>
+                <button type="button" data-aspect="1:1" class="crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                    1:1 Kvadrat
+                </button>
+                <button type="button" data-aspect="3:4" class="crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+                    3:4 Şaquli
+                </button>
+            </div>
+
+            <div id="cropAreaContainer" class="relative flex-1 w-full flex items-center justify-center overflow-hidden p-4 bg-black">
+                <div id="cropImgWrapper" class="relative inline-block max-w-full max-h-[54dvh]">
+                    <img id="cropTargetImg" src="" alt="Kəsiləcək şəkil" class="max-w-full max-h-[54dvh] block select-none pointer-events-none">
+                    <div id="cropBox" class="absolute border-2 border-sky-400 bg-sky-400/10 shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] touch-none" style="left: 10%; top: 10%; width: 80%; height: 80%;">
+                        <div data-handle="nw" class="crop-handle absolute -top-2.5 -left-2.5 w-6 h-6 bg-sky-400 rounded-full border-2 border-slate-950"></div>
+                        <div data-handle="ne" class="crop-handle absolute -top-2.5 -right-2.5 w-6 h-6 bg-sky-400 rounded-full border-2 border-slate-950"></div>
+                        <div data-handle="sw" class="crop-handle absolute -bottom-2.5 -left-2.5 w-6 h-6 bg-sky-400 rounded-full border-2 border-slate-950"></div>
+                        <div data-handle="se" class="crop-handle absolute -bottom-2.5 -right-2.5 w-6 h-6 bg-sky-400 rounded-full border-2 border-slate-950"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 pt-3 bg-slate-900 border-t border-slate-800 grid grid-cols-2 gap-3" style="padding-bottom: 120px;">
+                <button id="cancelCropBtn" type="button" class="py-3 rounded-xl bg-slate-800 text-slate-200 font-semibold text-sm active:scale-95 transition">
+                    Ləğv et
+                </button>
+                <button id="applyCropBtn" type="button" class="py-3 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm active:scale-95 transition">
+                    Kəsimi Tətbiq Et
+                </button>
+            </div>
+        </div>
+
+        <!-- 4. Canlı Kamera Modalı (Kompakt 52vh) -->
+        <div id="cameraModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col justify-between">
+            <div class="px-4 py-3 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between z-10">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                    <span id="cameraModalTitle" class="text-sm font-semibold text-white">Məhsulun fotosunu çəkin</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="autoCaptureToggleBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold active:scale-95 transition">
+                        ⚡ Avto-çəkiliş: Bağlı
+                    </button>
+                    <button id="closeCameraBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium active:scale-95 transition">
+                        Bağla
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative flex-1 w-full max-h-[52vh] my-auto bg-black flex items-center justify-center overflow-hidden">
+                <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-contain"></video>
+
+                <div id="cameraGuideFrame" class="pointer-events-none absolute inset-6 border border-white/30 rounded-2xl flex items-end justify-center pb-3">
+                    <span id="cameraHintText" class="px-2.5 py-1 rounded-full bg-black/60 text-[11px] text-slate-200 backdrop-blur-sm">
+                        Məhsulu çərçivəyə salın
+                    </span>
+                </div>
+
+                <div id="barcodeScannerFrame" class="hidden pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <div id="barcodeTargetBox" class="w-[78%] max-w-xs h-32 border-2 border-emerald-400 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] relative flex items-center justify-center overflow-hidden transition-colors duration-200">
+                        <div class="w-full h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse"></div>
+                    </div>
+                    <span id="scannerStatusText" class="mt-3 px-3 py-1 rounded-full bg-slate-900/90 border border-emerald-500/40 text-xs font-semibold text-emerald-300">
+                        Barkodu fokuslayın və çək düyməsinə basın
+                    </span>
+                </div>
+
+                <div id="cameraStatusOverlay" class="hidden absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center z-20">
+                    <p id="cameraStatusText" class="text-sm text-slate-300 mb-4">Canlı kamera açıla bilmədi.</p>
+                    <button id="fallbackNativeCamBtn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-500 text-white text-xs font-bold active:scale-95 transition">
+                        Telefonun Kamerasını Aç
+                    </button>
+                </div>
+            </div>
+
+            <div id="zoomControlBar" class="hidden px-6 py-2 bg-slate-950/90 flex items-center gap-3">
+                <span class="text-[11px] text-slate-400">Zoom</span>
+                <input id="cameraZoomSlider" type="range" min="1" max="4" step="0.1" value="1" class="flex-1">
+                <span id="zoomValueText" class="text-[11px] font-bold text-slate-300 w-8 text-right">1.0x</span>
+            </div>
+
+            <div class="pt-4 px-5 bg-slate-950/95 border-t border-slate-800 flex items-center justify-center gap-8 z-20 shrink-0" style="padding-bottom: 120px;">
+                <button id="switchCameraFacingBtn" type="button" class="w-12 h-12 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center active:scale-90 transition" title="Kameranı çevir">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+
+                <button id="capturePhotoBtn" type="button" class="w-16 h-16 rounded-full bg-white p-1 shadow-xl active:scale-90 transition flex items-center justify-center" title="Şəkil çək">
+                    <span class="w-full h-full rounded-full border-2 border-slate-900 bg-white block"></span>
+                </button>
+
+                <button id="cameraPickGalleryBtn" type="button" class="w-12 h-12 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center active:scale-90 transition" title="Qalereyadan seç">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. Yadda Saxla Modalı -->
+        <div id="saveModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col justify-end p-3">
+            <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-2xl" style="margin-bottom: 115px;">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold text-white">Fotonu yadda saxla</h2>
+                    <span id="compressedSizeTag" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">Həcm: 0 KB</span>
+                </div>
+
+                <label class="block text-xs text-slate-400 mb-1">Məhsulun Barkod nömrəsi (Fayl adı):</label>
+                <div class="relative flex items-center mb-1.5">
+                    <input id="barcodeNameInput" type="text" placeholder="Məs: 4760012345678" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none pr-9">
+                    <button id="clearNameBtn" type="button" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs p-1">✕</button>
+                </div>
+                <p class="text-[11px] text-slate-400 mb-3">Avtomatik yığcamlaşdırma aktivdir (keyfiyyət qorunmaqla kiçik həcm).</p>
+
+                <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-950 border border-slate-800 mb-3.5">
+                    <img id="savePreviewThumb" src="" alt="Önizləmə" class="w-12 h-12 rounded-xl object-cover bg-slate-900 border border-slate-800 shrink-0">
+                    <div class="min-w-0">
+                        <div id="finalFileNamePreview" class="text-xs font-bold text-white truncate">mehsul.jpg</div>
+                        <div id="previewDimensions" class="text-[11px] text-slate-400">Ölçü: 0 × 0 px</div>
+                        <div class="text-[11px] text-emerald-400 font-medium">Yığcam JPEG hazırdır</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+                    <button id="cancelSaveBtn" type="button" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs active:scale-95 transition">
+                        Bağla
+                    </button>
+                    <button id="confirmSaveBtn" type="button" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs active:scale-95 transition">
+                        Yaddaşa ver
+                    </button>
+                </div>
+
+                <div id="postSaveActions" class="hidden grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+                    <button id="shareFileBtn" type="button" class="py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-xs active:scale-95 transition">
+                        📤 Paylaş
+                    </button>
+                    <button id="nextProductBtn" type="button" class="py-2.5 px-3 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-500/40 text-pink-300 font-bold text-xs active:scale-95 transition">
+                        ➕ Növbəti məhsul
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Toplu Stok Siyahısı Çekmecəsi -->
+        <div id="stokDrawerModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex flex-col justify-end">
+            <div class="w-full max-w-lg mx-auto bg-slate-900 border-t border-slate-800 rounded-t-3xl p-5 shadow-2xl flex flex-col max-h-[82dvh]" style="padding-bottom: 120px;">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <div>
+                        <h3 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>Hazır Stok Fotoları</span>
+                            <span id="drawerCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-300">0</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Cari sessiyada hazırlanmış barkodlu məhsullar</p>
+                    </div>
+                    <button id="closeStokDrawerBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white active:scale-95 transition">✕</button>
+                </div>
+
+                <div id="stokListContainer" class="flex-1 overflow-y-auto py-3 space-y-2.5 min-h-[140px]">
+                    <div id="emptyStokListMsg" class="text-center py-8 text-xs text-slate-400">
+                        Hələ ki, yaddaşa verilmiş stok foto yoxdur.
+                    </div>
+                </div>
+
+                <div id="batchActionsFooter" class="hidden pt-3 border-t border-slate-800 grid grid-cols-2 gap-2.5">
+                    <button id="downloadAllBatchBtn" type="button" class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <span>⬇ Hamısını Yüklə</span>
+                    </button>
+                    <button id="shareAllBatchBtn" type="button" class="py-3 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <span>📤 Hamısını Paylaş</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. AI Vision Q&A Sazlamalar Modalı -->
+        <div id="aiSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col justify-end p-3">
+            <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl" style="margin-bottom: 115px;">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-xl bg-violet-500/20 border border-violet-500/40 flex items-center justify-center text-sm">🤖</span>
+                        <div>
+                            <h3 class="text-sm font-bold text-white">AI Vision Q&A Sazlamaları</h3>
+                            <p class="text-[11px] text-slate-400">İkili Hibrid Barkod Kəsim Sistemi</p>
+                        </div>
+                    </div>
+                    <button id="closeAiSettingsBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs active:scale-95 transition">✕</button>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300 leading-relaxed mb-3.5">
+                    İkinci şəkil çəkildikdən sonra yüksək keyfiyyətli kadr üzərində <strong class="text-emerald-300">1) BarcodeDetector</strong> və <strong class="text-sky-300">2) ZXing</strong> işləyir. Əgər barkod əyri, qırışmış və ya zəifdirsə, <strong class="text-violet-300">3) Gemini Vision Q&A</strong> avtomatik olaraq barkod və rəqəmlərin koordinatlarını tapıb kəsir.
+                </div>
+
+                <div class="flex items-center justify-between py-2.5 px-3 rounded-2xl bg-slate-950 border border-slate-800 mb-3">
+                    <span class="text-xs font-semibold text-slate-200">AI Vision Ehtiyat Kəsimi</span>
+                    <button id="toggleAiVisionEnabledBtn" type="button" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+                        Aktiv
+                    </button>
+                </div>
+
+                <label class="block text-xs text-slate-400 mb-1">Gemini API Açarı (İstəyə bağlı):</label>
+                <div class="relative flex items-center mb-3">
+                    <input id="geminiApiKeyInput" type="password" placeholder="AIza..." class="w-full bg-slate-950 border border-slate-700 focus:border-violet-500 rounded-xl px-3 py-2 text-xs text-white outline-none pr-16">
+                    <button id="toggleApiKeyVisBtn" type="button" class="absolute right-2 text-[11px] font-semibold text-slate-400 hover:text-white px-2 py-1">
+                        Göstər
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="clearApiKeyBtn" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs active:scale-95 transition">
+                        Açarı sil
+                    </button>
+                    <button id="saveAiSettingsBtn" type="button" class="py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs active:scale-95 transition">
+                        Yadda saxla
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- 1. QLOBAL VƏZİYYƏT VƏ DOM ELEMENTLƏRİ ---
+        const RUNTIME_API_KEY = '';
+        const ZXING_CDN_URLS = [
+            'https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js',
+            'https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js',
+            'https://esm.sh/@zxing/library@0.20.0?bundle'
+        ];
+        const state = {
+            baseImg: null,
+            overlayImg: null,
+            rawOverlayImg: null,
+            detectedBarcode: '',
+            lastBarcodeStatus: 'Hazırdır',
+            activeLayer: 'base',
+            autoEnhance: false,
+            compressedDataUrl: null,
+            savedCount: 0,
+            savedItems: [],
+            overlayRect: { x: 0.27, y: 0.65, widthRatio: 0.46 },
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            initialOverlayPos: { x: 0, y: 0 },
+            customApiKey: localStorage.getItem('babyland_gemini_api_key') || '',
+            aiVisionEnabled: localStorage.getItem('babyland_ai_vision_enabled') !== 'false'
+        };
+
+        const emptyState = document.getElementById('emptyState');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+        const bottomToolbar = document.getElementById('bottomToolbar');
+        const canvas = document.getElementById('editorCanvas');
+        const ctx = canvas.getContext('2d');
+        const layerIndicatorText = document.getElementById('layerIndicatorText');
+        const switchLayerBtn = document.getElementById('switchLayerBtn');
+        const overlayControlsBar = document.getElementById('overlayControlsBar');
+        const overlayScaleSlider = document.getElementById('overlayScaleSlider');
+        const barcodeEngineBadge = document.getElementById('barcodeEngineBadge');
+        const retryDecodeBtn = document.getElementById('retryDecodeBtn');
+        const manualBarcodeBtn = document.getElementById('manualBarcodeBtn');
+        const autoEnhanceBtn = document.getElementById('autoEnhanceBtn');
+        const aiAnalyzingOverlay = document.getElementById('aiAnalyzingOverlay');
+        const toastMessage = document.getElementById('toastMessage');
+        const counterBadge = document.getElementById('counterBadge');
+        const counterText = document.getElementById('counterText');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+
+        const mainCameraInput = document.getElementById('mainCameraInput');
+        const mainGalleryInput = document.getElementById('mainGalleryInput');
+        const secondCameraInput = document.getElementById('secondCameraInput');
+
+        const cameraModal = document.getElementById('cameraModal');
+        const cameraModalTitle = document.getElementById('cameraModalTitle');
+        const cameraVideo = document.getElementById('cameraVideo');
+        const cameraGuideFrame = document.getElementById('cameraGuideFrame');
+        const barcodeScannerFrame = document.getElementById('barcodeScannerFrame');
+        const barcodeTargetBox = document.getElementById('barcodeTargetBox');
+        const scannerStatusText = document.getElementById('scannerStatusText');
+        const autoCaptureToggleBtn = document.getElementById('autoCaptureToggleBtn');
+        const cameraStatusOverlay = document.getElementById('cameraStatusOverlay');
+        const cameraStatusText = document.getElementById('cameraStatusText');
+        const zoomControlBar = document.getElementById('zoomControlBar');
+        const cameraZoomSlider = document.getElementById('cameraZoomSlider');
+        const zoomValueText = document.getElementById('zoomValueText');
+
+        const aiSettingsModal = document.getElementById('aiSettingsModal');
+        const aiSettingsBtn = document.getElementById('aiSettingsBtn');
+        const aiStatusDot = document.getElementById('aiStatusDot');
+        const toggleAiVisionEnabledBtn = document.getElementById('toggleAiVisionEnabledBtn');
+        const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+        const toggleApiKeyVisBtn = document.getElementById('toggleApiKeyVisBtn');
+
+        let currentStream = null;
+        let currentVideoTrack = null;
+        let useFrontCamera = false;
+        let cameraTargetType = 'base';
+        let autoCaptureEnabled = false;
+        let isAutoCapturing = false;
+        let autoScanInterval = null;
+        let toastTimer = null;
+
+        function showToast(msg) {
+            if (!toastMessage) return;
+            toastMessage.textContent = msg;
+            toastMessage.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastMessage.classList.add('hidden');
+            }, 2800);
+        }
+
+        function refreshAiVisionUI() {
+            const hasKey = Boolean(state.customApiKey || RUNTIME_API_KEY);
+            if (toggleAiVisionEnabledBtn) {
+                if (state.aiVisionEnabled) {
+                    toggleAiVisionEnabledBtn.textContent = 'Aktiv';
+                    toggleAiVisionEnabledBtn.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
+                } else {
+                    toggleAiVisionEnabledBtn.textContent = 'Bağlı';
+                    toggleAiVisionEnabledBtn.className = 'px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700 transition';
+                }
+            }
+            if (aiStatusDot) {
+                if (!state.aiVisionEnabled) {
+                    aiStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+                } else if (hasKey) {
+                    aiStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                } else {
+                    aiStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                }
+            }
+        }
+
+        // --- 2. ÇOX-MƏRHƏLƏLİ BARKOD OXUMA (BarcodeDetector + Dinamik ZXing + AI VISION Q&A + ƏL İLƏ KƏSİM) ---
+        let zxingLoadPromise = null;
+
+        function loadZXingLibrary() {
+            if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+                return Promise.resolve(window.ZXing);
+            }
+            if (zxingLoadPromise) return zxingLoadPromise;
+
+            zxingLoadPromise = new Promise((resolve) => {
+                let idx = 0;
+
+                const tryNextUrl = () => {
+                    if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+                        resolve(window.ZXing);
+                        return;
+                    }
+                    if (idx >= ZXING_CDN_URLS.length) {
+                        resolve(null);
+                        return;
+                    }
+
+                    const url = ZXING_CDN_URLS[idx++];
+                    const script = document.createElement('script');
+                    script.src = url;
+                    script.async = true;
+
+                    let settled = false;
+                    const timer = setTimeout(() => {
+                        if (!settled) {
+                            settled = true;
+                            try { script.remove(); } catch (e) {}
+                            tryNextUrl();
+                        }
+                    }, 3500);
+
+                    script.onload = () => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+                            resolve(window.ZXing);
+                        } else {
+                            tryNextUrl();
+                        }
+                    };
+
+                    script.onerror = () => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        try { script.remove(); } catch (e) {}
+                        tryNextUrl();
+                    };
+
+                    document.head.appendChild(script);
+                };
+
+                tryNextUrl();
+            }).then((res) => {
+                if (!res) zxingLoadPromise = null;
+                return res;
+            });
+
+            return zxingLoadPromise;
+        }
+
+        function setBarcodeStatusText(text) {
+            state.lastBarcodeStatus = text;
+            if (barcodeEngineBadge) {
+                barcodeEngineBadge.textContent = text;
+            }
+        }
+
+        async function detectWithNativeBarcodeDetector(img) {
+            if (!('BarcodeDetector' in window)) return null;
+            try {
+                const detector = new BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar']
+                });
+
+                // 1) Tam yüksək keyfiyyətli şəkil üzərində yoxla
+                const fullRes = await detector.detect(img);
+                if (fullRes && fullRes.length > 0 && fullRes[0].rawValue) {
+                    const bb = fullRes[0].boundingBox;
+                    return {
+                        code: fullRes[0].rawValue.trim(),
+                        bbox: bb && bb.width > 8 && bb.height > 8 ? {
+                            x: bb.x, y: bb.y, width: bb.width, height: bb.height
+                        } : null
+                    };
+                }
+
+                // 2) Mərkəzi / aşağı barkod zonası kəsilərək təkrar yoxla
+                const subCanvas = document.createElement('canvas');
+                const sx = Math.round(img.width * 0.08);
+                const sy = Math.round(img.height * 0.2);
+                const sw = Math.max(10, Math.round(img.width * 0.84));
+                const sh = Math.max(10, Math.round(img.height * 0.65));
+                subCanvas.width = sw;
+                subCanvas.height = sh;
+                subCanvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+                const subRes = await detector.detect(subCanvas);
+                if (subRes && subRes.length > 0 && subRes[0].rawValue) {
+                    const bb = subRes[0].boundingBox;
+                    return {
+                        code: subRes[0].rawValue.trim(),
+                        bbox: bb && bb.width > 8 && bb.height > 8 ? {
+                            x: sx + bb.x, y: sy + bb.y, width: bb.width, height: bb.height
+                        } : null
+                    };
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        async function decodeWithZXingMultiPass(img) {
+            const ZXingLib = await loadZXingLibrary();
+            if (!ZXingLib || !ZXingLib.BrowserMultiFormatReader) {
+                return { text: '', resultPoints: null, unavailable: true };
+            }
+
+            const hints = new Map();
+            if (ZXingLib.DecodeHintType && ZXingLib.BarcodeFormat) {
+                hints.set(ZXingLib.DecodeHintType.POSSIBLE_FORMATS, [
+                    ZXingLib.BarcodeFormat.EAN_13,
+                    ZXingLib.BarcodeFormat.EAN_8,
+                    ZXingLib.BarcodeFormat.UPC_A,
+                    ZXingLib.BarcodeFormat.UPC_E,
+                    ZXingLib.BarcodeFormat.CODE_128,
+                    ZXingLib.BarcodeFormat.CODE_39,
+                    ZXingLib.BarcodeFormat.ITF,
+                    ZXingLib.BarcodeFormat.CODABAR
+                ]);
+                hints.set(ZXingLib.DecodeHintType.TRY_HARDER, true);
+            }
+
+            const reader = new ZXingLib.BrowserMultiFormatReader(hints);
+
+            const passes = [
+                { x: 0, y: 0, w: img.width, h: img.height, maxW: 1600, filter: 'contrast(125%) brightness(103%)' },
+                { x: img.width * 0.1, y: img.height * 0.22, w: img.width * 0.8, h: img.height * 0.56, maxW: 1400, filter: 'contrast(140%) grayscale(100%)' },
+                { x: img.width * 0.15, y: img.height * 0.45, w: img.width * 0.7, h: img.height * 0.45, maxW: 1400, filter: 'contrast(150%) brightness(108%) grayscale(100%)' }
+            ];
+
+            for (const p of passes) {
+                const sx = Math.max(0, Math.round(p.x));
+                const sy = Math.max(0, Math.round(p.y));
+                const sw = Math.max(20, Math.min(img.width - sx, Math.round(p.w)));
+                const sh = Math.max(20, Math.min(img.height - sy, Math.round(p.h)));
+
+                const targetW = Math.min(p.maxW, sw);
+                const targetH = Math.max(20, Math.round(targetW * (sh / sw)));
+                const c = document.createElement('canvas');
+                c.width = targetW;
+                c.height = targetH;
+                const cCtx = c.getContext('2d');
+                cCtx.filter = p.filter;
+                cCtx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+                try {
+                    const res = await reader.decodeFromCanvas(c);
+                    if (res && res.text) {
+                        reader.reset();
+                        return {
+                            text: res.text.trim(),
+                            resultPoints: res.resultPoints || null,
+                            cropOffsetX: sx,
+                            cropOffsetY: sy,
+                            scaleToOriginalX: sw / targetW,
+                            scaleToOriginalY: sh / targetH
+                        };
+                    }
+                } catch (e) {}
+            }
+
+            reader.reset();
+            return { text: '', resultPoints: null };
+        }
+
+        function deriveBoundingBoxFromZXing(img, zxingData) {
+            if (!zxingData) return null;
+
+            if (Array.isArray(zxingData.resultPoints) && zxingData.resultPoints.length >= 2) {
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                for (const pt of zxingData.resultPoints) {
+                    if (!pt) continue;
+                    const px = (zxingData.cropOffsetX || 0) + (pt.x || 0) * (zxingData.scaleToOriginalX || 1);
+                    const py = (zxingData.cropOffsetY || 0) + (pt.y || 0) * (zxingData.scaleToOriginalY || 1);
+                    if (Number.isFinite(px) && Number.isFinite(py)) {
+                        if (px < minX) minX = px;
+                        if (py < minY) minY = py;
+                        if (px > maxX) maxX = px;
+                        if (py > maxY) maxY = py;
+                    }
+                }
+                if (maxX > minX + 15 && maxY > minY + 8) {
+                    const boxW = maxX - minX;
+                    const boxH = Math.max(maxY - minY, boxW * 0.28);
+                    return {
+                        x: Math.max(0, minX - boxW * 0.08),
+                        y: Math.max(0, minY - boxH * 0.25),
+                        width: Math.min(img.width, boxW * 1.16),
+                        height: Math.min(img.height, boxH * 1.55)
+                    };
+                }
+            }
+
+            const w = img.width * 0.68;
+            const h = img.height * 0.24;
+            return {
+                x: (img.width - w) / 2,
+                y: (img.height - h) * 0.52,
+                width: w,
+                height: h
+            };
+        }
+
+        function placeOverlayStickerOnBase(stickerImg) {
+            state.overlayImg = stickerImg;
+            state.activeLayer = 'overlay';
+            const aspect = stickerImg.height / stickerImg.width;
+            const wRatio = 0.46;
+            const hRatio = (wRatio * state.baseImg.width * aspect) / state.baseImg.height;
+            state.overlayRect = {
+                x: (1 - wRatio) / 2,
+                y: Math.max(0.05, 0.96 - Math.min(hRatio, 0.42)),
+                widthRatio: wRatio
+            };
+            overlayScaleSlider.value = Math.round(wRatio * 100);
+            updateLayerUI();
+            renderCanvas();
+        }
+
+        async function processHybridBarcodeDetection(rawImg, options = { autoOpenManualOnFail: true }) {
+            state.rawOverlayImg = rawImg;
+            let foundCode = '';
+            let bbox = null;
+            let readerLabel = '';
+            let zxingBlocked = false;
+
+            setBarcodeStatusText('Oxunur: BarcodeDetector...');
+            const nativeRes = await detectWithNativeBarcodeDetector(rawImg);
+            if (nativeRes && nativeRes.code) {
+                foundCode = nativeRes.code;
+                bbox = nativeRes.bbox;
+                readerLabel = 'BarcodeDetector';
+            }
+
+            if (!foundCode) {
+                setBarcodeStatusText('Oxunur: ZXing lokal skaner...');
+                const zxingRes = await decodeWithZXingMultiPass(rawImg);
+                if (zxingRes && zxingRes.unavailable) {
+                    zxingBlocked = true;
+                }
+                if (zxingRes && zxingRes.text) {
+                    foundCode = zxingRes.text;
+                    readerLabel = 'ZXing';
+                    if (!bbox) {
+                        bbox = deriveBoundingBoxFromZXing(rawImg, zxingRes);
+                    }
+                }
+            }
+
+            const effectiveApiKey = state.customApiKey || RUNTIME_API_KEY;
+            if ((!foundCode || !bbox) && state.aiVisionEnabled && effectiveApiKey) {
+                setBarcodeStatusText('Oxunur: AI Vision Q&A...');
+                aiAnalyzingOverlay.classList.remove('hidden');
+                try {
+                    const aiResult = await analyzeBarcodeWithGeminiVision(rawImg, effectiveApiKey);
+                    if (aiResult) {
+                        if (aiResult.barcode_number && !foundCode) {
+                            foundCode = aiResult.barcode_number.trim();
+                            readerLabel = readerLabel ? `${readerLabel} + AI Vision` : 'AI Vision Q&A';
+                        }
+                        if (aiResult.box_2d && aiResult.box_2d.length === 4) {
+                            const [ymin, xmin, ymax, xmax] = aiResult.box_2d;
+                            if (ymax > ymin && xmax > xmin) {
+                                bbox = {
+                                    x: (xmin / 1000) * rawImg.width,
+                                    y: (ymin / 1000) * rawImg.height,
+                                    width: ((xmax - xmin) / 1000) * rawImg.width,
+                                    height: ((ymax - ymin) / 1000) * rawImg.height
+                                };
+                                if (!readerLabel) readerLabel = 'AI Vision Q&A';
+                            }
+                        }
+                    }
+                } catch (aiErr) {
+                } finally {
+                    aiAnalyzingOverlay.classList.add('hidden');
+                }
+            }
+
+            if (foundCode) {
+                state.detectedBarcode = foundCode;
+                barcodeNameInput.value = foundCode;
+                updateFileNamePreview();
+            }
+
+            if (!bbox) {
+                const fallbackSticker = await buildCleanBarcodeSticker(rawImg, null, foundCode);
+                placeOverlayStickerOnBase(fallbackSticker);
+
+                const reason = zxingBlocked
+                    ? 'CDN bağlıdır — əllə kəsin və ya nömrəni yazın'
+                    : 'Barkod oxunmadı — kəsib rəqəmi təsdiqləyin';
+                setBarcodeStatusText(reason);
+
+                if (options.autoOpenManualOnFail) {
+                    showToast(`${reason}. Kəsim açılır...`);
+                    openCropModal();
+                    if (!foundCode) {
+                        barcodeNameInput.focus();
+                    }
+                } else {
+                    showToast(reason);
+                }
+                return;
+            }
+
+            const stickerImg = await buildCleanBarcodeSticker(rawImg, bbox, foundCode);
+            placeOverlayStickerOnBase(stickerImg);
+
+            if (foundCode) {
+                setBarcodeStatusText(`${readerLabel}: ${foundCode}`);
+                showToast(`${readerLabel}: ${foundCode} oxundu və kəsildi!`);
+            } else {
+                setBarcodeStatusText(`${readerLabel} sahəni kəsdi — nömrəni yoxlayın`);
+                showToast(`${readerLabel} barkod sahəsini kəsdi`);
+            }
+        }
+
+        if (retryDecodeBtn) {
+            retryDecodeBtn.addEventListener('click', async () => {
+                const src = state.rawOverlayImg || state.overlayImg;
+                if (!src) {
+                    showToast('Barkod şəkli tapılmadı');
+                    return;
+                }
+                await processHybridBarcodeDetection(src, { autoOpenManualOnFail: false });
+            });
+        }
+
+        if (manualBarcodeBtn) {
+            manualBarcodeBtn.addEventListener('click', () => {
+                if (!state.overlayImg && !state.rawOverlayImg) {
+                    showToast('Əvvəlcə 2-ci barkod şəklini çəkin');
+                    return;
+                }
+                state.activeLayer = 'overlay';
+                updateLayerUI();
+                openCropModal();
+                setTimeout(() => {
+                    saveModal.classList.remove('hidden');
+                    barcodeNameInput.focus();
+                }, 120);
+            });
+        }
+
+        refreshAiVisionUI();
+
+        if (aiSettingsBtn) {
+            aiSettingsBtn.addEventListener('click', () => {
+                geminiApiKeyInput.value = state.customApiKey || '';
+                refreshAiVisionUI();
+                aiSettingsModal.classList.remove('hidden');
+            });
+        }
+
+        document.getElementById('closeAiSettingsBtn').addEventListener('click', () => {
+            aiSettingsModal.classList.add('hidden');
+        });
+
+        toggleApiKeyVisBtn.addEventListener('click', () => {
+            const isPass = geminiApiKeyInput.type === 'password';
+            geminiApiKeyInput.type = isPass ? 'text' : 'password';
+            toggleApiKeyVisBtn.textContent = isPass ? 'Gizlət' : 'Göstər';
+        });
+
+        toggleAiVisionEnabledBtn.addEventListener('click', () => {
+            state.aiVisionEnabled = !state.aiVisionEnabled;
+            refreshAiVisionUI();
+        });
+
+        document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+            state.customApiKey = '';
+            geminiApiKeyInput.value = '';
+            localStorage.removeItem('babyland_gemini_api_key');
+            refreshAiVisionUI();
+            showToast('API açarı təmizləndi');
+        });
+
+        document.getElementById('saveAiSettingsBtn').addEventListener('click', () => {
+            state.customApiKey = geminiApiKeyInput.value.trim();
+            if (state.customApiKey) {
+                localStorage.setItem('babyland_gemini_api_key', state.customApiKey);
+            } else {
+                localStorage.removeItem('babyland_gemini_api_key');
+            }
+            localStorage.setItem('babyland_ai_vision_enabled', String(state.aiVisionEnabled));
+            refreshAiVisionUI();
+            aiSettingsModal.classList.add('hidden');
+            showToast('AI Vision sazlamaları yadda saxlandı');
+        });
+
+        // Başlanğıc düymələri
+        document.getElementById('startCameraBtn').addEventListener('click', () => openLiveCamera('base'));
+        document.getElementById('startGalleryBtn').addEventListener('click', () => mainGalleryInput.click());
+        document.getElementById('toolAddSecondBtn').addEventListener('click', () => openLiveCamera('overlay'));
+
+        autoCaptureToggleBtn.addEventListener('click', () => {
+            autoCaptureEnabled = !autoCaptureEnabled;
+            autoCaptureToggleBtn.textContent = autoCaptureEnabled ? '⚡ Avto-çəkiliş: Açıq' : '⚡ Avto-çəkiliş: Bağlı';
+            autoCaptureToggleBtn.className = autoCaptureEnabled
+                ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold active:scale-95 transition'
+                : 'px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold active:scale-95 transition';
+            if (autoCaptureEnabled && cameraTargetType === 'overlay') {
+                scannerStatusText.textContent = 'Avto-çəkiliş aktivdir — barkodu tutun...';
+                startLiveBarcodeAutoScan();
+            } else {
+                stopLiveBarcodeAutoScan();
+                if (cameraTargetType === 'overlay') {
+                    scannerStatusText.textContent = 'Barkodu fokuslayın və aşağıdakı düymə ilə çəkin';
+                }
+            }
+        });
+
+        async function openLiveCamera(targetType) {
+            cameraTargetType = targetType;
+            isAutoCapturing = false;
+            cameraModalTitle.textContent = targetType === 'base' ? 'Məhsulun fotosunu çəkin' : 'Barkod Skaneri (2-ci şəkil)';
+            cameraStatusOverlay.classList.add('hidden');
+            zoomControlBar.classList.add('hidden');
+
+            if (targetType === 'overlay') {
+                cameraGuideFrame.classList.add('hidden');
+                barcodeScannerFrame.classList.remove('hidden');
+                autoCaptureToggleBtn.classList.remove('hidden');
+                autoCaptureToggleBtn.textContent = autoCaptureEnabled ? '⚡ Avto-çəkiliş: Açıq' : '⚡ Avto-çəkiliş: Bağlı';
+                autoCaptureToggleBtn.className = autoCaptureEnabled
+                    ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold active:scale-95 transition'
+                    : 'px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold active:scale-95 transition';
+                scannerStatusText.textContent = autoCaptureEnabled
+                    ? 'Avto-çəkiliş aktivdir — barkodu tutun...'
+                    : 'Barkodu fokuslayın və aşağıdakı düymə ilə çəkin';
+                barcodeTargetBox.classList.remove('bg-emerald-400/25');
+            } else {
+                cameraGuideFrame.classList.remove('hidden');
+                barcodeScannerFrame.classList.add('hidden');
+                autoCaptureToggleBtn.classList.add('hidden');
+            }
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                cameraModal.classList.remove('hidden');
+                try {
+                    await startCameraStream();
+                    if (targetType === 'overlay' && autoCaptureEnabled) {
+                        startLiveBarcodeAutoScan();
+                    }
+                    return;
+                } catch (err) {
+                    cameraStatusText.textContent = 'Canlı kameraya icazə verilmədi (aşağıdakı düymə ilə telefon kamerasını açın).';
+                    cameraStatusOverlay.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            if (targetType === 'base') mainCameraInput.click();
+            else secondCameraInput.click();
+        }
+
+        async function startCameraStream() {
+            stopCameraStream();
+            const constraints = {
+                audio: false,
+                video: {
+                    facingMode: useFrontCamera ? 'user' : { ideal: 'environment' },
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 },
+                    focusMode: { ideal: 'continuous' }
+                }
+            };
+            currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+            cameraVideo.srcObject = currentStream;
+            await cameraVideo.play();
+
+            currentVideoTrack = currentStream.getVideoTracks()[0];
+            if (currentVideoTrack && currentVideoTrack.getCapabilities) {
+                const caps = currentVideoTrack.getCapabilities();
+                if (currentVideoTrack.applyConstraints && caps.focusMode && caps.focusMode.includes('continuous')) {
+                    try {
+                        await currentVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+                    } catch (e) {}
+                }
+                if (caps.zoom) {
+                    cameraZoomSlider.min = caps.zoom.min || 1;
+                    cameraZoomSlider.max = Math.min(caps.zoom.max || 4, 5);
+                    cameraZoomSlider.step = caps.zoom.step || 0.1;
+                    cameraZoomSlider.value = caps.zoom.min || 1;
+                    zoomValueText.textContent = `${Number(cameraZoomSlider.value).toFixed(1)}x`;
+                    zoomControlBar.classList.remove('hidden');
+                }
+            }
+        }
+
+        cameraZoomSlider.addEventListener('input', async () => {
+            const z = parseFloat(cameraZoomSlider.value);
+            zoomValueText.textContent = `${z.toFixed(1)}x`;
+            if (currentVideoTrack && currentVideoTrack.applyConstraints) {
+                try {
+                    await currentVideoTrack.applyConstraints({ advanced: [{ zoom: z }] });
+                } catch (e) {}
+            }
+        });
+
+        document.getElementById('switchCameraFacingBtn').addEventListener('click', async () => {
+            useFrontCamera = !useFrontCamera;
+            try {
+                await startCameraStream();
+                if (cameraTargetType === 'overlay' && autoCaptureEnabled) startLiveBarcodeAutoScan();
+            } catch (e) {
+                showToast('Kameranı dəyişmək mümkün olmadı');
+            }
+        });
+
+        document.getElementById('closeCameraBtn').addEventListener('click', () => {
+            stopCameraStream();
+            cameraModal.classList.add('hidden');
+        });
+
+        document.getElementById('fallbackNativeCamBtn').addEventListener('click', () => {
+            stopCameraStream();
+            cameraModal.classList.add('hidden');
+            if (cameraTargetType === 'base') mainCameraInput.click();
+            else secondCameraInput.click();
+        });
+
+        document.getElementById('cameraPickGalleryBtn').addEventListener('click', () => {
+            stopCameraStream();
+            cameraModal.classList.add('hidden');
+            if (cameraTargetType === 'base') mainGalleryInput.click();
+            else secondCameraInput.click();
+        });
+
+        function stopCameraStream() {
+            stopLiveBarcodeAutoScan();
+            if (currentStream) {
+                currentStream.getTracks().forEach(t => t.stop());
+                currentStream = null;
+            }
+            currentVideoTrack = null;
+            cameraVideo.srcObject = null;
+        }
+
+        function playScannerBeep() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            } catch (e) {}
+        }
+
+        function startLiveBarcodeAutoScan() {
+            stopLiveBarcodeAutoScan();
+            if (!('BarcodeDetector' in window)) {
+                scannerStatusText.textContent = 'Barkodu çərçivəyə salıb düyməyə basın';
+                return;
+            }
+            let detector;
+            try {
+                detector = new BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar']
+                });
+            } catch (e) {
+                return;
+            }
+
+            autoScanInterval = setInterval(async () => {
+                if (isAutoCapturing || !autoCaptureEnabled || cameraTargetType !== 'overlay') return;
+                if (!cameraVideo.videoWidth || cameraVideo.readyState < 2) return;
+
+                try {
+                    const barcodes = await detector.detect(cameraVideo);
+                    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                        isAutoCapturing = true;
+                        const code = barcodes[0].rawValue.trim();
+                        scannerStatusText.textContent = `Tapıldı: ${code} — Çəkilir...`;
+                        barcodeTargetBox.classList.add('bg-emerald-400/25');
+                        playScannerBeep();
+                        setTimeout(() => triggerCameraCapture(), 180);
+                    }
+                } catch (e) {}
+            }, 350);
+        }
+
+        function stopLiveBarcodeAutoScan() {
+            if (autoScanInterval) {
+                clearInterval(autoScanInterval);
+                autoScanInterval = null;
+            }
+        }
+
+        function triggerCameraCapture() {
+            if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) return;
+            const snapCanvas = document.createElement('canvas');
+            snapCanvas.width = cameraVideo.videoWidth;
+            snapCanvas.height = cameraVideo.videoHeight;
+            const snapCtx = snapCanvas.getContext('2d');
+            snapCtx.imageSmoothingEnabled = true;
+            snapCtx.imageSmoothingQuality = 'high';
+            snapCtx.drawImage(cameraVideo, 0, 0, snapCanvas.width, snapCanvas.height);
+
+            const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.96);
+            const target = cameraTargetType;
+            stopCameraStream();
+            cameraModal.classList.add('hidden');
+            applyCapturedDataUrl(dataUrl, target);
+        }
+
+        document.getElementById('capturePhotoBtn').addEventListener('click', triggerCameraCapture);
+
+        function handleFileInput(inputEl, targetType) {
+            inputEl.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => applyCapturedDataUrl(ev.target.result, targetType);
+                reader.readAsDataURL(file);
+                inputEl.value = '';
+            });
+        }
+        handleFileInput(mainCameraInput, 'base');
+        handleFileInput(mainGalleryInput, 'base');
+        handleFileInput(secondCameraInput, 'overlay');
+
+        function applyCapturedDataUrl(dataUrl, targetType) {
+            const img = new Image();
+            img.onload = async function() {
+                if (targetType === 'base') {
+                    state.baseImg = img;
+                    state.overlayImg = null;
+                    state.rawOverlayImg = null;
+                    state.detectedBarcode = '';
+                    setBarcodeStatusText('Hazırdır');
+                    state.activeLayer = 'base';
+                    showWorkspace();
+                    updateLayerUI();
+                    renderCanvas();
+                } else {
+                    await processHybridBarcodeDetection(img, { autoOpenManualOnFail: true });
+                }
+            };
+            img.src = dataUrl;
+        }
+
+        // Gemini Vision API (Q&A Görüntü Analizi) - Exponential Backoff ilə
+        async function analyzeBarcodeWithGeminiVision(img, apiKey) {
+            const maxSide = 1024;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+                const scale = Math.min(maxSide / w, maxSide / h);
+                w = Math.round(w * scale);
+                h = Math.round(h * scale);
+            }
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            const base64Data = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+            const promptText = `Analyze this product barcode image. Locate the main barcode including its vertical bars AND the printed digits directly underneath it. Return a JSON object with:
+1) "found": boolean (true if a barcode is visible)
+2) "barcode_number": string (the exact digits printed under the barcode, or empty string if unreadable)
+3) "box_2d": array of 4 integers [y_min, x_min, y_max, x_max] normalized to a 0-1000 scale tightly framing both the barcode bars and its digits.`;
+
+            const payload = {
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: promptText },
+                        {
+                            inlineData: {
+                                mimeType: 'image/jpeg',
+                                data: base64Data
+                            }
+                        }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            found: { type: 'BOOLEAN' },
+                            barcode_number: { type: 'STRING' },
+                            box_2d: {
+                                type: 'ARRAY',
+                                items: { type: 'INTEGER' }
+                            }
+                        },
+                        required: ['found', 'barcode_number', 'box_2d']
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        if (response.status === 429 || response.status >= 500) {
+                            await new Promise(r => setTimeout(r, delay));
+                            delay *= 2;
+                            continue;
+                        }
+                        return null;
+                    }
+                    const data = await response.json();
+                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) return null;
+                    const parsed = JSON.parse(rawText);
+                    return parsed && parsed.found ? parsed : null;
+                } catch (e) {
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+            return null;
+        }
+
+        function buildCleanBarcodeSticker(rawImg, bbox, barcodeText) {
+            return new Promise((resolve) => {
+                let sx = 0, sy = 0, sw = rawImg.width, sh = rawImg.height;
+                if (bbox) {
+                    const padX = bbox.width * 0.12;
+                    const padY = bbox.height * 0.18;
+                    sx = Math.max(0, bbox.x - padX);
+                    sy = Math.max(0, bbox.y - padY);
+                    sw = Math.min(rawImg.width - sx, bbox.width + padX * 2);
+                    sh = Math.min(rawImg.height - sy, bbox.height + padY * 2);
+                }
+
+                const outW = Math.max(320, Math.min(720, Math.round(sw)));
+                const scale = outW / sw;
+                const barcodeH = Math.max(80, Math.round(sh * scale));
+                const labelBandH = barcodeText ? Math.round(outW * 0.11) : 0;
+                const cardPad = Math.round(outW * 0.035);
+
+                const stickerCanvas = document.createElement('canvas');
+                stickerCanvas.width = outW + cardPad * 2;
+                stickerCanvas.height = barcodeH + labelBandH + cardPad * 2;
+                const sCtx = stickerCanvas.getContext('2d');
+
+                // Ağ etiket kartı fonu
+                sCtx.fillStyle = '#ffffff';
+                sCtx.fillRect(0, 0, stickerCanvas.width, stickerCanvas.height);
+
+                // Barkod hissəsi (kontrast artırılmış)
+                sCtx.save();
+                sCtx.filter = 'contrast(118%) brightness(103%)';
+                sCtx.drawImage(rawImg, sx, sy, sw, sh, cardPad, cardPad, outW, barcodeH);
+                sCtx.restore();
+
+                // Rəqəmsal barkod möhürü
+                if (barcodeText) {
+                    const fontSize = Math.max(18, Math.round(labelBandH * 0.68));
+                    sCtx.fillStyle = '#0f172a';
+                    sCtx.font = `700 ${fontSize}px "Inter", monospace, sans-serif`;
+                    sCtx.textAlign = 'center';
+                    sCtx.textBaseline = 'middle';
+                    sCtx.fillText(
+                        barcodeText,
+                        stickerCanvas.width / 2,
+                        cardPad + barcodeH + labelBandH / 2 + 2
+                    );
+                }
+
+                const outImg = new Image();
+                outImg.onload = () => resolve(outImg);
+                outImg.src = stickerCanvas.toDataURL('image/jpeg', 0.94);
+            });
+        }
+
+        // --- 3. İŞ SAHƏSİ VƏ CANVAS RENDER ---
+        function showWorkspace() {
+            emptyState.classList.add('hidden');
+            canvasWrapper.classList.remove('hidden');
+            bottomToolbar.classList.remove('hidden');
+            resetAllBtn.classList.remove('hidden');
+            autoEnhanceBtn.classList.remove('hidden');
+        }
+
+        function resetToNewProduct() {
+            state.baseImg = null;
+            state.overlayImg = null;
+            state.detectedBarcode = '';
+            state.activeLayer = 'base';
+            state.autoEnhance = false;
+            state.compressedDataUrl = null;
+            barcodeNameInput.value = '';
+            clearNameBtn.classList.add('hidden');
+            updateAutoEnhanceUI();
+
+            emptyState.classList.remove('hidden');
+            canvasWrapper.classList.add('hidden');
+            bottomToolbar.classList.add('hidden');
+            resetAllBtn.classList.add('hidden');
+            autoEnhanceBtn.classList.add('hidden');
+            saveModal.classList.add('hidden');
+        }
+
+        resetAllBtn.addEventListener('click', resetToNewProduct);
+
+        function updateAutoEnhanceUI() {
+            if (state.autoEnhance) {
+                autoEnhanceBtn.className = 'text-[11px] font-bold px-2 py-1.5 rounded-lg bg-amber-400/20 border border-amber-400/50 text-amber-300 active:scale-95 transition flex items-center gap-1';
+            } else {
+                autoEnhanceBtn.className = 'text-[11px] font-semibold px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 active:scale-95 transition flex items-center gap-1';
+            }
+        }
+
+        autoEnhanceBtn.addEventListener('click', () => {
+            state.autoEnhance = !state.autoEnhance;
+            updateAutoEnhanceUI();
+            renderCanvas();
+            showToast(state.autoEnhance ? 'Avto-İşıq aktivləşdirildi' : 'Avto-İşıq söndürüldü');
+        });
+
+        function updateLayerUI() {
+            if (state.overlayImg) {
+                switchLayerBtn.classList.remove('hidden');
+                overlayControlsBar.classList.remove('hidden');
+            } else {
+                switchLayerBtn.classList.add('hidden');
+                overlayControlsBar.classList.add('hidden');
+                state.activeLayer = 'base';
+            }
+
+            if (state.activeLayer === 'overlay' && state.overlayImg) {
+                layerIndicatorText.textContent = 'Aktiv: Barkod etiketi (Sürüşdürün)';
+            } else {
+                layerIndicatorText.textContent = 'Aktiv: Əsas şəkil';
+            }
+        }
+
+        switchLayerBtn.addEventListener('click', () => {
+            if (!state.overlayImg) return;
+            state.activeLayer = state.activeLayer === 'base' ? 'overlay' : 'base';
+            updateLayerUI();
+            renderCanvas();
+        });
+
+        overlayScaleSlider.addEventListener('input', () => {
+            if (!state.overlayImg) return;
+            state.overlayRect.widthRatio = parseInt(overlayScaleSlider.value, 10) / 100;
+            renderCanvas();
+        });
+
+        document.getElementById('removeOverlayBtn').addEventListener('click', () => {
+            state.overlayImg = null;
+            state.rawOverlayImg = null;
+            state.detectedBarcode = '';
+            setBarcodeStatusText('Silindi');
+            state.activeLayer = 'base';
+            updateLayerUI();
+            renderCanvas();
+            showToast('Barkod şəkli silindi');
+        });
+
+        function renderCanvas(forExport = false) {
+            if (!state.baseImg) return;
+            const maxDim = 1280;
+            let w = state.baseImg.width;
+            let h = state.baseImg.height;
+            if (w > maxDim || h > maxDim) {
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+            canvas.width = w;
+            canvas.height = h;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            if (state.autoEnhance) {
+                ctx.filter = 'brightness(112%) contrast(114%) saturate(106%)';
+            }
+            ctx.drawImage(state.baseImg, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            if (state.overlayImg) {
+                const ow = canvas.width * state.overlayRect.widthRatio;
+                const oh = ow * (state.overlayImg.height / state.overlayImg.width);
+                const ox = canvas.width * state.overlayRect.x;
+                const oy = canvas.height * state.overlayRect.y;
+
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+                ctx.shadowBlur = 14;
+                ctx.shadowOffsetY = 4;
+                ctx.drawImage(state.overlayImg, ox, oy, ow, oh);
+                ctx.restore();
+
+                if (!forExport && state.activeLayer === 'overlay') {
+                    ctx.save();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = Math.max(3, Math.round(canvas.width * 0.005));
+                    ctx.setLineDash([10, 6]);
+                    ctx.strokeRect(ox, oy, ow, oh);
+                    ctx.restore();
+                }
+            }
+        }
+
+        // --- 4. BARKOD ETİKETİNİ BARMAQLA SÜRÜŞDÜRMƏ ---
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches ? e.touches[0] : e;
+            return {
+                x: (touch.clientX - rect.left) / rect.width,
+                y: (touch.clientY - rect.top) / rect.height
+            };
+        }
+
+        function onPointerDown(e) {
+            if (!state.overlayImg) return;
+            const pos = getCanvasCoords(e);
+            const ow = state.overlayRect.widthRatio;
+            const oh = (ow * canvas.width * (state.overlayImg.height / state.overlayImg.width)) / canvas.height;
+
+            if (
+                pos.x >= state.overlayRect.x - 0.04 &&
+                pos.x <= state.overlayRect.x + ow + 0.04 &&
+                pos.y >= state.overlayRect.y - 0.04 &&
+                pos.y <= state.overlayRect.y + oh + 0.04
+            ) {
+                state.activeLayer = 'overlay';
+                updateLayerUI();
+                state.isDragging = true;
+                state.dragStart = pos;
+                state.initialOverlayPos = { x: state.overlayRect.x, y: state.overlayRect.y };
+                renderCanvas();
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!state.isDragging || !state.overlayImg) return;
+            e.preventDefault();
+            const pos = getCanvasCoords(e);
+            const dx = pos.x - state.dragStart.x;
+            const dy = pos.y - state.dragStart.y;
+            state.overlayRect.x = Math.max(0, Math.min(0.95, state.initialOverlayPos.x + dx));
+            state.overlayRect.y = Math.max(0, Math.min(0.95, state.initialOverlayPos.y + dy));
+            renderCanvas();
+        }
+
+        function onPointerUp() {
+            state.isDragging = false;
+        }
+
+        canvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+        canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+
+        // --- 5. KƏS (CROP) FUNKSİYASI VƏ ŞABLONLAR ---
+        const cropModal = document.getElementById('cropModal');
+        const cropTitle = document.getElementById('cropTitle');
+        const cropTargetImg = document.getElementById('cropTargetImg');
+        const cropBox = document.getElementById('cropBox');
+        const cropAspectBtns = document.querySelectorAll('.crop-aspect-btn');
+        let cropState = { x: 8, y: 8, w: 84, h: 84 };
+        let activeCropHandle = null;
+        let cropDragStart = { x: 0, y: 0 };
+        let cropStartRect = { x: 0, y: 0, w: 0, h: 0 };
+
+        document.getElementById('toolCropBtn').addEventListener('click', openCropModal);
+
+        cropAspectBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const aspect = btn.dataset.aspect;
+                cropAspectBtns.forEach(b => {
+                    b.className = b === btn
+                        ? 'crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition'
+                        : 'crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                });
+                applyAspectPreset(aspect);
+            });
+        });
+
+        function applyAspectPreset(aspect) {
+            const rect = cropTargetImg.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            if (aspect === 'free') {
+                cropState = { x: 8, y: 8, w: 84, h: 84 };
+            } else {
+                const targetRatio = aspect === '1:1' ? 1 : (3 / 4);
+                const imgRatio = rect.width / rect.height;
+                let wPct = 80;
+                let hPct = (wPct * imgRatio) / targetRatio;
+                if (hPct > 86) {
+                    hPct = 86;
+                    wPct = (hPct * targetRatio) / imgRatio;
+                }
+                cropState = {
+                    x: Math.max(2, (100 - wPct) / 2),
+                    y: Math.max(2, (100 - hPct) / 2),
+                    w: Math.min(96, wPct),
+                    h: Math.min(96, hPct)
+                };
+            }
+            updateCropBoxDOM();
+        }
+
+        function updateCropBoxDOM() {
+            cropBox.style.left = `${cropState.x}%`;
+            cropBox.style.top = `${cropState.y}%`;
+            cropBox.style.width = `${cropState.w}%`;
+            cropBox.style.height = `${cropState.h}%`;
+        }
+
+        function openCropModal() {
+            const targetImg = (state.activeLayer === 'overlay' && state.overlayImg) ? state.overlayImg : state.baseImg;
+            if (!targetImg) return;
+
+            cropTitle.textContent = (state.activeLayer === 'overlay' && state.overlayImg) ? 'Barkod şəklini kəs' : 'Əsas şəkli kəs';
+            cropAspectBtns.forEach(b => {
+                b.className = b.dataset.aspect === 'free'
+                    ? 'crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition'
+                    : 'crop-aspect-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+            });
+
+            cropTargetImg.src = targetImg.src;
+            cropState = { x: 8, y: 8, w: 84, h: 84 };
+            updateCropBoxDOM();
+            cropModal.classList.remove('hidden');
+        }
+
+        cropBox.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            const handle = e.target.dataset.handle || 'move';
+            activeCropHandle = handle;
+            cropDragStart = { x: e.clientX, y: e.clientY };
+            cropStartRect = { ...cropState };
+            cropBox.setPointerCapture(e.pointerId);
+        });
+
+        cropBox.addEventListener('pointermove', (e) => {
+            if (!activeCropHandle) return;
+            const rect = cropTargetImg.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            const dx = ((e.clientX - cropDragStart.x) / rect.width) * 100;
+            const dy = ((e.clientY - cropDragStart.y) / rect.height) * 100;
+            let { x, y, w, h } = cropStartRect;
+
+            if (activeCropHandle === 'move') {
+                x = Math.max(0, Math.min(100 - w, x + dx));
+                y = Math.max(0, Math.min(100 - h, y + dy));
+            } else {
+                if (activeCropHandle.includes('e')) w = Math.max(12, Math.min(100 - x, w + dx));
+                if (activeCropHandle.includes('s')) h = Math.max(12, Math.min(100 - y, h + dy));
+                if (activeCropHandle.includes('w')) {
+                    const nx = Math.max(0, Math.min(x + w - 12, x + dx));
+                    w += (x - nx);
+                    x = nx;
+                }
+                if (activeCropHandle.includes('n')) {
+                    const ny = Math.max(0, Math.min(y + h - 12, y + dy));
+                    h += (y - ny);
+                    y = ny;
+                }
+            }
+            cropState = { x, y, w, h };
+            updateCropBoxDOM();
+        });
+
+        cropBox.addEventListener('pointerup', () => {
+            activeCropHandle = null;
+        });
+
+        document.getElementById('cancelCropBtn').addEventListener('click', () => {
+            cropModal.classList.add('hidden');
+        });
+
+        document.getElementById('applyCropBtn').addEventListener('click', () => {
+            const isOverlay = (state.activeLayer === 'overlay' && state.overlayImg);
+            const srcImg = isOverlay ? state.overlayImg : state.baseImg;
+            if (!srcImg) return;
+
+            const sx = (cropState.x / 100) * srcImg.width;
+            const sy = (cropState.y / 100) * srcImg.height;
+            const sw = (cropState.w / 100) * srcImg.width;
+            const sh = (cropState.h / 100) * srcImg.height;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = Math.max(10, Math.round(sw));
+            tempCanvas.height = Math.max(10, Math.round(sh));
+            tempCanvas.getContext('2d').drawImage(srcImg, sx, sy, sw, sh, 0, 0, tempCanvas.width, tempCanvas.height);
+
+            const croppedImg = new Image();
+            croppedImg.onload = async function() {
+                if (isOverlay) {
+                    const stickerImg = await buildCleanBarcodeSticker(croppedImg, null, state.detectedBarcode);
+                    state.overlayImg = stickerImg;
+                } else {
+                    state.baseImg = croppedImg;
+                }
+                cropModal.classList.add('hidden');
+                renderCanvas();
+            };
+            croppedImg.src = tempCanvas.toDataURL('image/jpeg', 0.95);
+        });
+
+        // --- 6. YADDA SAXLAMA, SIXIŞDIRMA VƏ PAYLAŞIM ---
+        const saveModal = document.getElementById('saveModal');
+        const barcodeNameInput = document.getElementById('barcodeNameInput');
+        const clearNameBtn = document.getElementById('clearNameBtn');
+        const finalFileNamePreview = document.getElementById('finalFileNamePreview');
+        const savePreviewThumb = document.getElementById('savePreviewThumb');
+        const previewDimensions = document.getElementById('previewDimensions');
+        const compressedSizeTag = document.getElementById('compressedSizeTag');
+
+        function getSanitizedFileName() {
+            let raw = barcodeNameInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+            if (!raw) {
+                const now = new Date();
+                const stamp = `${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+                raw = `mehsul_${stamp}`;
+            }
+            return `${raw}.jpg`;
+        }
+
+        function updateFileNamePreview() {
+            finalFileNamePreview.textContent = getSanitizedFileName();
+            if (barcodeNameInput.value.length > 0) clearNameBtn.classList.remove('hidden');
+            else clearNameBtn.classList.add('hidden');
+        }
+
+        barcodeNameInput.addEventListener('input', updateFileNamePreview);
+        clearNameBtn.addEventListener('click', () => {
+            barcodeNameInput.value = '';
+            updateFileNamePreview();
+            barcodeNameInput.focus();
+        });
+
+        document.getElementById('toolSaveBtn').addEventListener('click', () => {
+            if (!state.baseImg) return;
+            renderCanvas(true);
+
+            state.compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            const approxBytes = Math.round((state.compressedDataUrl.length * 3) / 4);
+            const sizeKB = Math.max(1, Math.round(approxBytes / 1024));
+
+            savePreviewThumb.src = state.compressedDataUrl;
+            previewDimensions.textContent = `Ölçü: ${canvas.width} × ${canvas.height} px`;
+            compressedSizeTag.textContent = `Həcm: ${sizeKB} KB`;
+
+            if (state.detectedBarcode && !barcodeNameInput.value) {
+                barcodeNameInput.value = state.detectedBarcode;
+            }
+            updateFileNamePreview();
+
+            const postActions = document.getElementById('postSaveActions');
+            postActions.classList.add('hidden');
+            delete postActions.dataset.counted;
+
+            renderCanvas(false);
+            saveModal.classList.remove('hidden');
+        });
+
+        document.getElementById('cancelSaveBtn').addEventListener('click', () => {
+            saveModal.classList.add('hidden');
+        });
+
+        document.getElementById('confirmSaveBtn').addEventListener('click', () => {
+            if (!state.compressedDataUrl) return;
+            const finalName = getSanitizedFileName();
+
+            const a = document.createElement('a');
+            a.href = state.compressedDataUrl;
+            a.download = finalName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            const postActions = document.getElementById('postSaveActions');
+            if (!postActions.dataset.counted) {
+                state.savedCount++;
+                counterText.textContent = `Stok: ${state.savedCount}`;
+                postActions.dataset.counted = 'true';
+
+                state.savedItems.unshift({
+                    id: Date.now(),
+                    name: finalName,
+                    dataUrl: state.compressedDataUrl,
+                    dims: previewDimensions.textContent.replace('Ölçü: ', ''),
+                    size: compressedSizeTag.textContent.replace('Həcm: ', '')
+                });
+                renderStokDrawerList();
+            }
+
+            postActions.classList.remove('hidden');
+            showToast(`"${finalName}" hazırdır! İndi paylaşa bilərsiniz.`);
+        });
+
+        function dataURLtoFile(dataurl, filename) {
+            const arr = dataurl.split(',');
+            const mime = arr[0].match(/:(.*?);/)[1];
+            const bstr = atob(arr[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) u8arr[n] = bstr.charCodeAt(n);
+            return new File([u8arr], filename, { type: mime });
+        }
+
+        document.getElementById('shareFileBtn').addEventListener('click', async () => {
+            if (!state.compressedDataUrl) return;
+            const finalName = getSanitizedFileName();
+            if (navigator.share) {
+                try {
+                    const file = dataURLtoFile(state.compressedDataUrl, finalName);
+                    await navigator.share({
+                        files: [file],
+                        title: finalName
+                    });
+                } catch (e) {
+                    if (e.name !== 'AbortError') showToast('Paylaşım ləğv edildi və ya dəstəklənmir');
+                }
+            } else {
+                showToast('Paylaşım menyusu yalnız HTTPS linkdə aktiv olur');
+            }
+        });
+
+        document.getElementById('nextProductBtn').addEventListener('click', resetToNewProduct);
+
+        // --- 7. TOPLU STOK SİYAHISI ÇEKMECESİ ---
+        const stokDrawerModal = document.getElementById('stokDrawerModal');
+        const stokListContainer = document.getElementById('stokListContainer');
+        const emptyStokListMsg = document.getElementById('emptyStokListMsg');
+        const drawerCountBadge = document.getElementById('drawerCountBadge');
+        const batchActionsFooter = document.getElementById('batchActionsFooter');
+
+        counterBadge.addEventListener('click', () => {
+            renderStokDrawerList();
+            stokDrawerModal.classList.remove('hidden');
+        });
+
+        document.getElementById('closeStokDrawerBtn').addEventListener('click', () => {
+            stokDrawerModal.classList.add('hidden');
+        });
+
+        function renderStokDrawerList() {
+            drawerCountBadge.textContent = state.savedItems.length;
+            if (state.savedItems.length === 0) {
+                emptyStokListMsg.classList.remove('hidden');
+                batchActionsFooter.classList.add('hidden');
+                stokListContainer.innerHTML = '';
+                stokListContainer.appendChild(emptyStokListMsg);
+                return;
+            }
+
+            emptyStokListMsg.classList.add('hidden');
+            batchActionsFooter.classList.remove('hidden');
+            stokListContainer.innerHTML = '';
+
+            state.savedItems.forEach((item) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-slate-950 border border-slate-800';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <img src="${item.dataUrl}" alt="${item.name}" class="w-12 h-12 rounded-xl object-cover bg-slate-900 border border-slate-800 shrink-0">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">${item.name}</div>
+                            <div class="text-[11px] text-slate-400">${item.dims} • ${item.size}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-action="dl" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold active:scale-90 transition" title="Yüklə">⬇</button>
+                        <button type="button" data-action="sh" class="p-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-semibold active:scale-90 transition" title="Paylaş">📤</button>
+                    </div>
+                `;
+
+                row.querySelector('[data-action="dl"]').addEventListener('click', () => {
+                    const a = document.createElement('a');
+                    a.href = item.dataUrl;
+                    a.download = item.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    showToast(`${item.name} yükləndi`);
+                });
+
+                row.querySelector('[data-action="sh"]').addEventListener('click', async () => {
+                    if (navigator.share) {
+                        try {
+                            const f = dataURLtoFile(item.dataUrl, item.name);
+                            await navigator.share({ files: [f], title: item.name });
+                        } catch (e) {}
+                    } else {
+                        showToast('Paylaşım yalnız HTTPS brauzerdə aktivdir');
+                    }
+                });
+
+                stokListContainer.appendChild(row);
+            });
+        }
+
+        document.getElementById('downloadAllBatchBtn').addEventListener('click', () => {
+            state.savedItems.forEach((item, idx) => {
+                setTimeout(() => {
+                    const a = document.createElement('a');
+                    a.href = item.dataUrl;
+                    a.download = item.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }, idx * 250);
+            });
+            showToast(`${state.savedItems.length} fayl yüklənir...`);
+        });
+
+        document.getElementById('shareAllBatchBtn').addEventListener('click', async () => {
+            if (!navigator.share || state.savedItems.length === 0) {
+                showToast('Toplu paylaşım üçün HTTPS brauzerdən istifadə edin');
+                return;
+            }
+            try {
+                const files = state.savedItems.map(item => dataURLtoFile(item.dataUrl, item.name));
+                if (!navigator.canShare || navigator.canShare({ files })) {
+                    await navigator.share({
+                        files,
+                        title: `Babyland Stok (${files.length} məhsul)`
+                    });
+                }
+            } catch (e) {
+                if (e.name !== 'AbortError') showToast('Toplu paylaşım tamamlanmadı');
+            }
+        });
+    </script>
+</body>
+</html>
